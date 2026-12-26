@@ -59,7 +59,7 @@ const VUES = {
 };
 function resultat() {
   const v = {}, l = Object.values(notes.votes).filter(Boolean); l.forEach(x => { v[x] = (v[x] || 0) + 1; }); const c = D.coupable, max = Math.max(0, ...Object.entries(v).filter(([k]) => k !== c).map(x => x[1])), dem = (v[c] || 0) > max;
-  const pts = J().map(({ id }) => [id, (id === c ? (l.length && (!dem || notes.aveu) ? 4 : 0) : (notes.votes[id] === c ? 2 : 0) + (notes.heure[id] ? 1 : 0) + (notes.but[id] ? 2 : 0)) + (notes.jeu === id ? 1 : 0)]).sort((a, b) => b[1] - a[1]);
+  const pts = J().map(({ id }) => [id, (id === c ? (notes.aveu ? 2 : l.length && !dem ? 5 : 0) : (notes.votes[id] === c ? 2 : 0) + (notes.heure[id] ? 1 : 0) + (notes.but[id] ? 2 : 0)) + (notes.jeu === id ? 1 : 0)]).sort((a, b) => b[1] - a[1]);
   return { n: l.length, dem, pts, fin: notes.aveu ? 'aveu' : !l.length ? '' : dem ? 'demasque' : 'impuni' };
 }
 const fin = () => { const i = D.etapes.findIndex(e => e.id === 'fin'); if (etat.etape !== i) aller(i); };

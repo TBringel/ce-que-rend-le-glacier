@@ -113,8 +113,8 @@ const Therm = {
     const D = this.D, out = []; let rang = 0;
     if (cam === 'V' && D.coupe.includes(s)) return null;
     for (const id of Object.keys(D.lieux)) {
-      const l = D.lieux[id], ici = l[s], av = s ? l[s - 1] : ici, c = this.desc(id, s);
-            if (av === ici) { if (ici === cam) out.push({ id, c, type: 'reste' }); continue; }
+      const l = D.lieux[id], ici = l[s], av = s ? l[s - 1] : ici, brut = this.desc(id, s), c = brut.sauf === cam ? { ...D.sig[id] } : brut;
+      if (av === ici) { if (ici === cam) out.push({ id, c, type: 'reste' }); continue; }
       const p = this.chemin(av, ici), i = p.indexOf(cam); if (i < 0) continue;
       if (cam === 'V' && s - 1 === D.coupe.at(-1)) continue; // l'image revient après le départ
       out.push({ id, c: { ...c, porte: c.porte && !c.remplit }, remplit: c.remplit && ici === cam, type: i === 0 ? 'part' : i === p.length - 1 ? 'arrive' : 'passe', de: p[i - 1], vers: p[i + 1], rang: rang++ });

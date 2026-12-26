@@ -39,7 +39,7 @@ let attente = null;
 function choisir(c, s) {
   const k = cle(c, s), vu = etat.vues.includes(k), coupee = c === 'V' && D.coupe.includes(s);
   if (etat.panne === c) return refus('Cette caméra ne répond plus.', 'Elle reviendra peut-être.');
-  if (prive) return regardPrive(k);
+  if (prive) { if (coupee) return refus('Aucune image', 'La caméra était coupée à cette heure. Ton regard privé reste disponible.'); return regardPrive(k); }
   if (vu || coupee) { Sync.maj(e => { if (!vu) e.vues.push(k); e.lecture = { k, id: Date.now() }; }); Sons.jouer(coupee ? 'refus' : 'lecture'); return; }
   if (etat.cellules < 1) return refus('Batterie vide', 'Il reste vos lectures passées, vos regards privés et vos mémoires.');
   attente = k; $('#sur').hidden = false;
@@ -62,7 +62,7 @@ function regardPrive(k) {
   const tic = setInterval(() => {
     n--; if (n > 0) { $('#compte').textContent = n; return; }
     clearInterval(tic); s.hidden = true; Sync.maj(e => { e.prives.push(qui); }); local = { k, t: performance.now() }; Sons.jouer('lecture'); dessinerLecteur();
-    setTimeout(() => { local = null; cachette = false; dessinerLecteur(); commandes(); s.hidden = false; s.innerHTML = `<h1>C'est effacé</h1><p>${h(prenom(perso(qui).nom))} raconte ce qu'il y avait à voir. Ou pas.</p><div class="rang"><button data-s="non">Continuer</button></div>`; Sons.jouer('refus'); }, 15000);
+    setTimeout(() => { local = null; cachette = false; afficher(); if (!s.hidden) return; s.hidden = false; s.innerHTML = `<h1>C'est effacé</h1><p>${h(prenom(perso(qui).nom))} raconte ce qu'il y avait à voir. Ou pas.</p><div class="rang"><button data-s="non">Continuer</button></div>`; Sons.jouer('refus'); }, 15000);
   }, 1000);
   s.innerHTML = `<h1>Tournez le dos</h1><p>Seul le regard de ${h(prenom(perso(qui).nom))} est autorisé.</p><h1 id="compte">5</h1>`;
 }
@@ -167,6 +167,7 @@ function afficher() {
     else if (etat.epi >= 0) { const p = D.persos[etat.epi]; v.innerHTML = `${portrait(p.id, 'grand')}<h1>${h(p.nom)}</h1><p>${h(D.epilogues[p.id])}</p>`; }
     else v.innerHTML = f ? `<h1>${h(f.titre)}</h1>` + f.textes.map(x => `<p>${h(x)}</p>`).join('') : `<h1>${h(e.titre)}</h1><p>L'hélicoptère se pose.</p>`;
   }
+  if (cachette) return tic(); // rien ne recouvre un regard privé
   if (etat.zoom && D.pieces[etat.zoom]) { const p = D.pieces[etat.zoom]; $('#sur').hidden = false; $('#sur').dataset.zoom = 1; $('#sur').innerHTML = `<div class="papier"><h2>${h(p.titre)}</h2><small>${h(p.lieu)}</small>${texteDe(p).map(l => `<p>${h(l)}</p>`).join('')}</div><div class="rang"><button data-s="non">Fermer</button></div>`; }
   else if ($('#sur').dataset.zoom) { delete $('#sur').dataset.zoom; $('#sur').hidden = true; }
   if (etat.message && etat.message.id !== dernMsg) { dernMsg = etat.message.id; if (Date.now() - etat.message.id < 60000) { Sons.jouer('radio'); $('#sur').hidden = false; $('#sur').innerHTML = `<h1>Message radio</h1><p>${h(etat.message.t)}</p><div class="rang"><button data-s="non">Fermer</button></div>`; } }
@@ -188,7 +189,7 @@ requestAnimationFrame(boucle);
 // Outils et liaison
 $('#b-son').onclick = e => { Sons.activer(!Sons.on); e.target.textContent = Sons.on ? 'Couper le son' : 'Mettre le son'; };
 const plein = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}); $('#b-plein').onclick = plein;
-addEventListener('keydown', e => { if (/INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return; if (e.key === 'f') plein(); if (e.key === 'r') $('#b-regie').click(); if (e.key === 'Escape' && !cachette) fermerSur(); });
+addEventListener('keydown', e => { if (/INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return; if (e.key === 'f') plein(); if (e.key === 'r') $('#b-regie').click(); if (e.key === 'Escape' && !cachette) { fermerSur(); if (etat.zoom) Sync.maj(x => { x.zoom = null; }); } });
 let pair, essai = 0, code = lire('glacier-code', null) || neufCode(); ecrire('glacier-code', code);
 function neufCode() { return [...crypto.getRandomValues(new Uint8Array(6))].map(v => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v % 31]).join(''); }
 const dire = t => { $('#lien').textContent = t; };
