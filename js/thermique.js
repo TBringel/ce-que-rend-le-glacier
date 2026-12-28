@@ -68,6 +68,7 @@ const Therm = {
     if (c.couverture) { R.trait(x, [P(-4, -22), P(16, -27), P(23, -8)], w(17), c.couverture); R.trait(x, [P(2, -44), P(4, -30)], w(18), c.couverture); }
     if (c.chaud) { R.trait(x, [P(3, -41), P(5, -32)], w(12), c.chaud); R.trait(x, [P(10, -29), P(17, -28)], w(8), c.chaud - 3); }
     const ma = bras(false);
+    if (c.ventre != null) R.trait(x, [P(pen - 3, hy - 15), P(pen + 4, hy - 15)], w(8), c.ventre);
     if (canne) R.trait(x, [P(...ma), P(ma[0] + 4 + (pose === 'marche' ? Math.sin(ph) * 5 : 0), 0)], w(2.6), -4);
     if (assis && c.canne) R.trait(x, [P(30, -34), P(36, 0)], w(2.6), -4);
     if (c.porte) for (const d of [0, 7, 14]) R.trait(x, [P(pen + 12, sy + 9 + d), P(pen + 21, sy + 9 + d)], w(6), 76);
@@ -113,11 +114,11 @@ const Therm = {
     const D = this.D, out = []; let rang = 0;
     if (cam === 'V' && D.coupe.includes(s)) return null;
     for (const id of Object.keys(D.lieux)) {
-      const l = D.lieux[id], ici = l[s], av = s ? l[s - 1] : ici, brut = this.desc(id, s), c = brut.sauf === cam ? { ...D.sig[id] } : brut;
+      const l = D.lieux[id], ici = l[s], av = s ? l[s - 1] : ici, c = this.desc(id, s);
       if (av === ici) { if (ici === cam) out.push({ id, c, type: 'reste' }); continue; }
       const p = this.chemin(av, ici), i = p.indexOf(cam); if (i < 0) continue;
       if (cam === 'V' && s - 1 === D.coupe.at(-1)) continue; // l'image revient après le départ
-      out.push({ id, c: { ...c, porte: c.porte && !c.remplit }, remplit: c.remplit && ici === cam, type: i === 0 ? 'part' : i === p.length - 1 ? 'arrive' : 'passe', de: p[i - 1], vers: p[i + 1], rang: rang++ });
+      out.push({ id, c: { ...c, ventre: c.remplit ? undefined : c.ventre }, remplit: c.remplit && ici === cam, ventre: c.ventre, type: i === 0 ? 'part' : i === p.length - 1 ? 'arrive' : 'passe', de: p[i - 1], vers: p[i + 1], rang: rang++ });
     }
     return out;
   },
@@ -130,9 +131,9 @@ const Therm = {
       if (p.type === 'reste') { this.fig(x, { x: pl[0], dir: pl[2] || (p.id === 'yael' || p.id === 'lou' ? -1 : 1), pose: pl[1], ph, c: p.c }); continue; }
       const bord = v => this.SORTIE[cam][v] || [240, 0];
       const A = p.type === 'part' ? [pl[0], 0] : bord(p.de), B = p.type === 'arrive' ? [pl[0], 0] : bord(p.vers), monte = (a) => a[1] ? 62 : 0;
-      const t0 = 1.2 + p.rang * 1.7, dA = monte(A), dB = monte(B), long = Math.abs(B[0] - A[0]), tot = dA + long + dB, d = (t - t0) * V;
+      const t0 = 1.2 + p.rang * 1.7 + (p.c.retard?.[cam] || 0), dA = monte(A), dB = monte(B), long = Math.abs(B[0] - A[0]), tot = dA + long + dB, d = (t - t0) * V;
       if (d < 0) { if (p.type === 'part') this.fig(x, { x: A[0], dir: 1, pose: pl[1], ph, c: p.c }); continue; }
-      if (d > tot) { if (p.type === 'arrive') { const c = { ...p.c }; if (p.remplit) c.porte = d > tot + 260; this.fig(x, { x: B[0], dir: pl[2] || 1, pose: pl[1], ph, c }); } continue; }
+      if (d > tot) { if (p.type === 'arrive') { const c = { ...p.c }, o = {}; if (p.remplit) { c.ventre = d > tot + 160 ? p.ventre : undefined; c.canne = 0; o.tend = d < tot + 160; if (!o.tend) c.canne = 1; } this.fig(x, { x: B[0], dir: pl[2] || 1, pose: pl[1], ph, c, ...o }); } continue; }
       let X, y = SOL, dir = Math.sign(B[0] - A[0]) || 1, al = 1;
       if (d < dA) { const q = 1 - d / dA; X = A[0] + q * dA * (A[1] > 0 ? 1 : -.3); y -= q * A[1]; al = Math.min(1, (1 - q) * 3); dir = A[1] > 0 ? -1 : 1; }
       else if (d > tot - dB) { const q = 1 - (tot - d) / dB; X = B[0] + q * dB * (B[1] > 0 ? 1 : -.3); y -= q * B[1]; al = Math.min(1, (1 - q) * 3); dir = B[1] > 0 ? 1 : -1; }

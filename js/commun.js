@@ -5,7 +5,7 @@ const h = t => String(t ?? '').replace(/« /g, '«\u00a0').replace(/ ([»?!:;€
 const lire = (c, d) => { try { return JSON.parse(localStorage.getItem(c)) ?? d; } catch { return d; } };
 const ecrire = (c, v) => { try { localStorage.setItem(c, JSON.stringify(v)); } catch { /* stockage bloqué */ } };
 const CLE = 'glacier-etat';
-const NEUF = () => ({ cree: 0, rev: 0, etape: 0, chrono: { cumul: 0, depuis: 0 }, duree: 0, cellules: 0, vues: [], lecture: null, maint: false, panne: null, profil: -1, film: 0, pieces: [], zoom: null, prives: [], fin: '', epi: -1, scores: null, noms: {}, message: null, reste: false, acteMax: 0 });
+const NEUF = () => ({ cree: 0, rev: 0, etape: 0, chrono: { cumul: 0, depuis: 0 }, duree: 0, cellules: 0, corse: true, vues: [], lecture: null, maint: false, panne: null, profil: -1, film: 0, pieces: [], zoom: null, prives: [], fin: '', epi: -1, scores: null, noms: {}, message: null, reste: false, acteMax: 0 });
 let etat = { ...NEUF(), ...lire(CLE, {}) };
 const ecoule = c => c.cumul + (c.depuis ? Date.now() - c.depuis : 0);
 const basculer = c => { c.cumul = ecoule(c); c.depuis = c.depuis ? 0 : Date.now(); };
