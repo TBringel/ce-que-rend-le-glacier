@@ -84,16 +84,20 @@ $('#vue').addEventListener('toggle', e => { const k = e.target.dataset?.aide; if
 $('#vue').addEventListener('change', e => { const t = e.target, d = t.dataset; if (d.nom) return Sync.maj(x => { x.noms = { ...x.noms, [d.nom]: t.value.trim().slice(0, 20) }; }); if (d.f) notes.faites[d.f] = t.checked; else if (d.k) notes.keller[d.k] = t.checked; else if (d.vote) notes.votes[d.vote] = t.value; else if ('aveu' in d) notes.aveu = t.checked; else if ('jeu' in d) notes.jeu = t.value; garder(); if (vue === 'final') dessiner(); });
 
 let pair, conn, essai, code = (location.hash.slice(1) || lire('glacier-ecran', '')).toUpperCase();
-function dire(t, ok, s) { const l = $('#lien'); l.className = ok ? 'ok' : ''; l.innerHTML = h(t) + (s ? ' <button id="saisir">Saisir le code</button>' : ''); }
-function relier() { if (window.opener) { Sync.ouvrir(window.opener); return dire("Reliée à l'écran, sur cet ordinateur.", true); } try { Sync.canal?.postMessage({ glacier: 1, bonjour: 1 }); } catch { /* seul */ } if (!code) return dire("Sur le même ordinateur, la liaison est automatique.", false, true); if (!window.Peer) return dire('Liaison à distance indisponible ici.'); connecter(); }
+let mot = ['', false, false];
+function dire(...a) { mot = a; statut(); }
+function statut() { const r = Relais.actif(), direct = conn?.open || window.opener; if (r && !direct) { ecrire('glacier-ecran', code); afficherLien(`Reliée à l'écran ${code}, par internet.`, true); } else if (!direct && code && mot[2] && Relais.ouvertes()) afficherLien(`Recherche de l'écran ${code}…`, false, true); else afficherLien(...mot); }
+let dernLien = '';
+function afficherLien(t, ok, s) { const cle = t + ok + s; if (cle === dernLien) return; dernLien = cle; const l = $('#lien'); l.className = ok ? 'ok' : ''; l.innerHTML = h(t) + (s ? ' <button id="saisir">Saisir le code</button>' : ''); }
+function relier() { if (window.opener) { Sync.ouvrir(window.opener); return dire("Reliée à l'écran, sur cet ordinateur.", true); } try { Sync.canal?.postMessage({ glacier: 1, bonjour: 1 }); } catch { /* seul */ } if (!code) return dire("Sur le même ordinateur, la liaison est automatique.", false, true); Relais.suivre(code, statut); if (!window.Peer) return dire('Liaison directe indisponible. Essai par internet…', false, true); connecter(); }
 function connecter() {
   clearTimeout(essai); if (conn?.open) return; dire(`Connexion à l'écran ${code}…`, false, true);
   const app = () => { conn = pair.connect(ID_PAIR(code), { reliable: true }); Sync.brancher(conn); const c = conn; c.on('open', () => { ecrire('glacier-ecran', code); dire(`Reliée à l'écran ${code}.`, true); }); c.on('close', () => { if (c === conn) rater('Liaison coupée. Nouvel essai…'); }); };
   if (pair && !pair.destroyed && !pair.disconnected) app(); else { pair?.destroy(); pair = new Peer(window.GLACIER_PAIR || {}); pair.on('open', app); pair.on('error', e => rater(e.type === 'peer-unavailable' ? `Écran ${code} introuvable. Appuie sur « Régie » sur l'écran.` : 'Pas de liaison. Vérifie la connexion internet.')); }
-  essai = setTimeout(() => { if (!conn?.open) { pair?.destroy(); connecter(); } }, 12000);
+  essai = setTimeout(() => { if (!conn?.open) { pair?.destroy(); connecter(); } }, Relais.actif() ? 60000 : 12000);
 }
-function rater(t) { dire(t, false, true); clearTimeout(essai); essai = setTimeout(connecter, 4000); }
+function rater(t) { dire(t, false, true); clearTimeout(essai); essai = setTimeout(connecter, Relais.actif() ? 60000 : 4000); }
 document.addEventListener('visibilitychange', () => { if (D && code && !window.opener && document.visibilityState === 'visible' && !conn?.open) connecter(); });
-$('#lien').onclick = e => { if (e.target.id !== 'saisir') return; const d = demander("Code de l'écran", "Il s'affiche quand on appuie sur « Régie » sur l'écran.", 'Relier', () => { const v = $('#cod').value.trim().toUpperCase(); if (v) { code = v; conn?.close(); pair?.destroy(); pair = null; connecter(); } }); $('p', d).insertAdjacentHTML('afterend', `<input id="cod" maxlength="6" autocomplete="off" value="${h(code)}" aria-label="Code">`); };
+$('#lien').onclick = e => { if (e.target.id !== 'saisir') return; const d = demander("Code de l'écran", "Il s'affiche quand on appuie sur « Régie » sur l'écran.", 'Relier', () => { const v = $('#cod').value.trim().toUpperCase(); if (v) { code = v; conn?.close(); pair?.destroy(); pair = null; Relais.suivre(code, statut); connecter(); } }); $('p', d).insertAdjacentHTML('afterend', `<input id="cod" maxlength="6" autocomplete="off" value="${h(code)}" aria-label="Code">`); };
 Sync.ecouteurs.push(() => { if (!D) return; if (document.activeElement?.dataset?.nom) return entete(); dessiner(); });
 { let m; try { m = sessionStorage.getItem('glacier-mdp'); } catch { /* rien */ } if (m) entrer(m, true); }

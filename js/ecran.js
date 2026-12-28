@@ -192,13 +192,15 @@ const plein = () => document.fullscreenElement ? document.exitFullscreen() : doc
 addEventListener('keydown', e => { if (/INPUT/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return; if (e.key === 'f') plein(); if (e.key === 'r') $('#b-regie').click(); if (e.key === 'Escape' && !cachette) { fermerSur(); if (etat.zoom) Sync.maj(x => { x.zoom = null; }); } });
 let pair, essai = 0, code = lire('glacier-code', null) || neufCode(); ecrire('glacier-code', code);
 function neufCode() { return [...crypto.getRandomValues(new Uint8Array(6))].map(v => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v % 31]).join(''); }
-const dire = t => { $('#lien').textContent = t; };
+let mot = ''; const dire = t => { mot = t; statut(); };
+function statut() { const direct = [...Sync.pairs].some(c => c.open), r = Relais.actif(); if (r) ecrire('glacier-liaison', true); $('#lien').textContent = direct || r ? 'Téléphone relié.' : Relais.ouvertes() ? 'En attente du téléphone.' : mot; }
 function ecouter() {
-  if (!window.Peer) return dire('La liaison avec un téléphone est indisponible ici.'); dire('Préparation de la liaison…'); pair = new Peer(ID_PAIR(code), window.GLACIER_PAIR || {});
+  Relais.suivre(code, statut);
+  if (!window.Peer) return dire('En attente du relais…'); dire('Préparation de la liaison…'); pair = new Peer(ID_PAIR(code), window.GLACIER_PAIR || {});
   pair.on('open', () => { essai = 0; dire('En attente du téléphone.'); });
   pair.on('connection', c => { Sync.brancher(c); c.on('open', () => { dire('Téléphone relié.'); ecrire('glacier-liaison', true); }); c.on('close', () => dire('Téléphone déconnecté. Il se reliera tout seul.')); });
   pair.on('disconnected', () => setTimeout(() => { if (!pair.destroyed && pair.disconnected) pair.reconnect(); }, 3000));
-  pair.on('error', e => { if (e.type === 'unavailable-id' && ++essai > 4) { code = neufCode(); ecrire('glacier-code', code); essai = 0; montrerCode(); } if (!['unavailable-id', 'network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) return; dire('Pas de liaison. Vérifie la connexion internet.'); if (e.type === 'unavailable-id' || pair.destroyed) { pair.destroy(); setTimeout(ecouter, 5000); } });
+  pair.on('error', e => { if (e.type === 'unavailable-id' && ++essai > 4) { code = neufCode(); ecrire('glacier-code', code); essai = 0; montrerCode(); Relais.suivre(code); } if (!['unavailable-id', 'network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) return; dire('Pas de liaison. Vérifie la connexion internet.'); if (e.type === 'unavailable-id' || pair.destroyed) { pair.destroy(); setTimeout(ecouter, 5000); } });
 }
 function montrerCode() { $('#code').textContent = code; if (location.protocol.startsWith('http') && window.qrcode) { const q = qrcode(0, 'M'); q.addData(new URL('regie.html#' + code, location.href).href); q.make(); $('#qr').innerHTML = q.createSvgTag({ scalable: true, margin: 0 }); } else $('#qr').hidden = true; }
 $('#b-regie').onclick = () => { if (!pair) ecouter(); montrerCode(); $('#d-regie').showModal(); };
