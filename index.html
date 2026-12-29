@@ -4,7 +4,7 @@
 <meta charset="utf-8"><title>Ce que rend le glacier</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="L'écran d'une murder party dans un refuge de haute montagne, un soir de réveillon.">
-<link rel="icon" href="img/icone.png"><link rel="stylesheet" href="css/ecran.css">
+<link rel="icon" href="img/icone.png"><link rel="stylesheet" href="css/ecran.css?v=4">
 </head>
 <body>
 <img id="decor" src="img/nuit.webp" alt=""><canvas id="neige" aria-hidden="true"></canvas>
@@ -16,15 +16,15 @@
   <section id="v-texte" hidden></section>
   <section id="v-film" hidden><canvas id="film" width="480" height="270"></canvas><img id="f-por" alt="" hidden><div id="f-haut"></div><div id="f-txt"></div></section>
   <section id="v-cameras" hidden>
-    <header id="tete"><h1></h1><p></p><div id="reste"></div><div id="pile"></div></header>
+    <header id="tete"><h1></h1><p></p><div class="reste" hidden></div><div id="pile"></div></header>
     <div id="lecteur"><canvas id="cam" width="480" height="270"></canvas><div id="legende"></div><div id="temp" hidden></div><div id="vide"></div></div>
     <aside id="cote"><div id="sil"></div><div id="cmd"></div><div id="panneau"></div></aside>
     <div id="grille"></div>
   </section>
   <section id="v-fin" hidden></section>
 </div>
-<div id="sur" class="sur" hidden></div><div id="noir" hidden></div>
+<div id="sur" class="sur" hidden></div><div id="reste" class="reste" hidden></div><div id="noir" hidden></div>
 <div id="pied"><button id="b-son">Couper le son</button><button id="b-plein">Plein écran</button><button id="b-regie">Régie</button></div>
 <dialog id="d-regie"><h2>Relier la régie</h2><div class="deux"><div><p>Sur ton téléphone, scanne ce code. Il faut internet sur les deux appareils.</p><div id="qr"></div><p>Code de cet écran : <b id="code"></b></p><p id="lien" role="status"></p></div><div><p>Sur cet ordinateur, ouvre la régie dans une fenêtre et garde-la sur ton écran. Laisse cette page sur la télé.</p><p style="margin-top:1rem"><button id="b-fen" class="fort">Ouvrir une fenêtre</button></p></div></div><form method="dialog"><button>Fermer</button></form></dialog>
-<script src="js/commun.js?v=3"></script><script src="js/coffre.js?v=3"></script><script src="js/thermique.js?v=3"></script><script src="js/sons.js?v=3"></script><script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script><script src="js/ecran.js?v=3"></script>
+<script src="js/commun.js?v=4"></script><script src="js/coffre.js?v=4"></script><script src="js/thermique.js?v=4"></script><script src="js/sons.js?v=4"></script><script src="vendor/peerjs.min.js"></script><script src="vendor/qrcode.js"></script><script src="js/ecran.js?v=4"></script>
 </body></html>

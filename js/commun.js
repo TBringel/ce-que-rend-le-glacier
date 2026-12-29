@@ -44,7 +44,16 @@ const Relais = {
   serveurs: window.GLACIER_RELAIS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io:443/mqtt'],
   moi: crypto.getRandomValues(new Uint32Array(2)).join('-'), cle: null, code: '', sujet: null, lignes: [], vu: 0, ecouteur: null, file: Promise.resolve(),
   actif() { return Date.now() - this.vu < 25000; },
-  ouvertes() { return this.lignes.filter(l => l.pret).length; },
+  // Cinquième chemin : le serveur d'annuaire de PeerJS, que les deux appareils joignent déjà pour se trouver.
+  annuaire: null, voisins: new Map(),
+  annuaireOuvert() { const p = this.annuaire; return !!(p && p.open && !p.disconnected && !p.destroyed); },
+  parAnnuaire(pair, cible) {
+    this.annuaire = pair; this.voisins.clear(); if (cible) this.voisins.set(cible, Infinity);
+    pair.on('open', () => { if (this.annuaire !== pair) return; this.envoyer({ glacier: 1, bonjour: 1 }); this.battre(); this.ecouteur?.(); });
+    pair.socket?.on('message', m => { const t = m?.payload?.relais; if (typeof t !== 'string' || !m.src) return; let o; try { o = Uint8Array.from(atob(t), c => c.charCodeAt(0)); } catch { return; } this.lire(o, m.src); });
+  },
+  ouvertes() { return this.lignes.filter(l => l.pret).length + (this.annuaireOuvert() ? 1 : 0); },
+  bilan() { return `${this.ouvertes()} serveur${this.ouvertes() > 1 ? 's' : ''} joint${this.ouvertes() > 1 ? 's' : ''} sur ${this.serveurs.length + 1}, version 4`; },
   armer(cle) { this.cle = cle; this.demarrer(); },
   suivre(code, f) { if (f) this.ecouteur = f; if (code === this.code) return; this.code = code; this.vu = 0; this.lignes.forEach(l => { l.fin = true; clearTimeout(l.reprise); l.ws?.close(); }); this.lignes = []; this.demarrer(); },
   async demarrer() {
@@ -83,12 +92,14 @@ const Relais = {
     if (!this.cle || !this.ouvertes()) return; const clair = new TextEncoder().encode(JSON.stringify({ ...m, de: this.moi })), cle = this.cle, sujet = this.sujet;
     this.file = this.file.then(async () => {
       const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cle, clair)), p = this.paquet(0x30, this.texte(sujet), iv, c);
-      if (sujet === this.sujet) for (const l of this.lignes) if (l.pret && l.ws?.readyState === 1) l.ws.send(p);
+      if (sujet !== this.sujet) return;
+      if (this.annuaireOuvert()) { const t = btoa(Array.from(new Uint8Array([...iv, ...c]), v => String.fromCharCode(v)).join('')); for (const [dst, vu] of this.voisins) if (Date.now() - vu > 60000) this.voisins.delete(dst); else this.annuaire.socket.send({ type: 'CANDIDATE', dst, payload: { relais: t } }); }
+      for (const l of this.lignes) if (l.pret && l.ws?.readyState === 1) l.ws.send(p);
     }).catch(() => {});
   },
-  async lire(p) {
+  async lire(p, src) {
     let m; try { m = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: p.slice(0, 12) }, this.cle, p.slice(12)))); } catch { return; }
-    if (!m || m.de === this.moi) return; const avant = this.actif(); this.vu = Date.now(); if (!avant) this.ecouteur?.();
+    if (!m || m.de === this.moi) return; if (src && this.voisins.get(src) !== Infinity) { this.voisins.set(src, Date.now()); if (this.voisins.size > 4) this.voisins.delete([...this.voisins].sort((a, b) => a[1] - b[1])[0][0]); } const avant = this.actif(); this.vu = Date.now(); if (!avant) this.ecouteur?.();
     if (m.battement) { const d = m.cree - etat.cree || m.rev - etat.rev; if (d < 0) this.envoyer(Sync.message()); else if (d > 0) this.envoyer({ glacier: 1, bonjour: 1 }); } else Sync.recevoir(m);
   },
   battre() { this.envoyer({ glacier: 1, battement: 1, cree: etat.cree, rev: etat.rev }); },

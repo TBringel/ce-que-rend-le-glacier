@@ -174,7 +174,7 @@ function afficher() {
   tic();
 }
 const texteDe = p => p.style === 'registre' ? p.lignes.map(l => l.join(', ')) : p.lignes ? [...(p.de ? [`De ${p.de}, ${p.quand}`] : []), ...p.lignes, ...(p.note ? [p.note] : [])] : [p.texte];
-function tic() { if (!D) return; const r = etat.duree * 60000 - ecoule(etat.chrono); $('#reste').textContent = etat.reste && etat.duree ? (r > 0 ? mmss(r) : '0:00') : ''; }
+function tic() { if (!D) return; const r = etat.duree * 60000 - ecoule(etat.chrono); const cam = document.body.classList.contains('cam'); $$('.reste').forEach(el => { el.hidden = !etat.reste || !etat.duree || (el.id === 'reste') === cam; if (el.hidden) return; const t = r > 0 ? mmss(r) : '0:00'; if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<span>Temps restant</span><b>${t}</b>`; } el.classList.toggle('fini', r < 60000); }); }
 setInterval(tic, 500);
 let dernImg = 0;
 function boucle(now) {
@@ -193,10 +193,10 @@ addEventListener('keydown', e => { if (/INPUT/.test(e.target.tagName) || e.ctrlK
 let pair, essai = 0, code = lire('glacier-code', null) || neufCode(); ecrire('glacier-code', code);
 function neufCode() { return [...crypto.getRandomValues(new Uint8Array(6))].map(v => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[v % 31]).join(''); }
 let mot = ''; const dire = t => { mot = t; statut(); };
-function statut() { const direct = [...Sync.pairs].some(c => c.open), r = Relais.actif(); if (r) ecrire('glacier-liaison', true); $('#lien').textContent = direct || r ? 'Téléphone relié.' : Relais.ouvertes() ? 'En attente du téléphone.' : mot; }
+function statut() { const direct = [...Sync.pairs].some(c => c.open), r = Relais.actif(); if (r) ecrire('glacier-liaison', true); $('#lien').textContent = direct || r ? 'Téléphone relié.' : (Relais.ouvertes() ? 'En attente du téléphone.' : mot) + ` (${Relais.bilan()})`; }
 function ecouter() {
   Relais.suivre(code, statut);
-  if (!window.Peer) return dire('En attente du relais…'); dire('Préparation de la liaison…'); pair = new Peer(ID_PAIR(code), window.GLACIER_PAIR || {});
+  if (!window.Peer) return dire('En attente du relais…'); dire('Préparation de la liaison…'); pair = new Peer(ID_PAIR(code), window.GLACIER_PAIR || {}); Relais.parAnnuaire(pair);
   pair.on('open', () => { essai = 0; dire('En attente du téléphone.'); });
   pair.on('connection', c => { Sync.brancher(c); c.on('open', () => { dire('Téléphone relié.'); ecrire('glacier-liaison', true); }); c.on('close', () => dire('Téléphone déconnecté. Il se reliera tout seul.')); });
   pair.on('disconnected', () => setTimeout(() => { if (!pair.destroyed && pair.disconnected) pair.reconnect(); }, 3000));

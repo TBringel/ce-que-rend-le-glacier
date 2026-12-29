@@ -23,7 +23,7 @@ $('#regie header').addEventListener('click', e => { const b = e.target.closest('
 function entete() {
   if (!D) return; const s = D.etapes[etat.etape], r = etat.duree * 60000 - ecoule(etat.chrono);
   $('#etape').textContent = s.nom; $('#temps').textContent = etat.duree ? (r < 0 ? '+' : '') + mmss(r) : 'Prêt'; $('#temps').classList.toggle('tard', etat.duree > 0 && r < 0);
-  $('#prec').disabled = !etat.etape; $('#suiv').disabled = etat.etape === D.etapes.length - 1; $('#pause').textContent = etat.chrono.depuis ? 'Pause' : 'Reprendre'; $('#pause').disabled = !etat.duree; $('#b-reste').textContent = etat.reste ? 'Cacher le temps' : 'Montrer le temps';
+  $('#prec').disabled = !etat.etape; $('#suiv').disabled = etat.etape === D.etapes.length - 1; $('#pause').textContent = etat.chrono.depuis ? 'Pause' : 'Reprendre'; $('#pause').disabled = !etat.duree; $('#b-reste').textContent = etat.reste ? 'Cacher le temps' : 'Montrer le temps'; $('#b-reste').setAttribute('aria-pressed', etat.reste);
 }
 setInterval(entete, 500);
 const btn = (a, x, t, p, c) => `<button data-a="${a}" data-x="${h(x)}"${p === undefined ? '' : ` aria-pressed="${!!p}"`}${c ? ` class="${c}"` : ''}>${h(t)}</button>`;
@@ -86,15 +86,15 @@ $('#vue').addEventListener('change', e => { const t = e.target, d = t.dataset; i
 let pair, conn, essai, code = (location.hash.slice(1) || lire('glacier-ecran', '')).toUpperCase();
 let mot = ['', false, false];
 function dire(...a) { mot = a; statut(); }
-function statut() { const r = Relais.actif(), direct = conn?.open || window.opener; if (r && !direct) { ecrire('glacier-ecran', code); afficherLien(`Reliée à l'écran ${code}, par internet.`, true); } else if (!direct && code && mot[2] && Relais.ouvertes()) afficherLien(`Recherche de l'écran ${code}…`, false, true); else afficherLien(...mot); }
+function statut() { const r = Relais.actif(), direct = conn?.open || window.opener; if (r && !direct) { ecrire('glacier-ecran', code); afficherLien(`Reliée à l'écran ${code}, par internet.`, true); } else if (!direct && code && mot[2]) afficherLien((Relais.ouvertes() ? `Recherche de l'écran ${code}…` : mot[0]) + ` (${Relais.bilan()})`, false, true); else afficherLien(...mot); }
 let dernLien = '';
 function afficherLien(t, ok, s) { const cle = t + ok + s; if (cle === dernLien) return; dernLien = cle; const l = $('#lien'); l.className = ok ? 'ok' : ''; l.innerHTML = h(t) + (s ? ' <button id="saisir">Saisir le code</button>' : ''); }
 function relier() { if (window.opener) { Sync.ouvrir(window.opener); return dire("Reliée à l'écran, sur cet ordinateur.", true); } try { Sync.canal?.postMessage({ glacier: 1, bonjour: 1 }); } catch { /* seul */ } if (!code) return dire("Sur le même ordinateur, la liaison est automatique.", false, true); Relais.suivre(code, statut); if (!window.Peer) return dire('Liaison directe indisponible. Essai par internet…', false, true); connecter(); }
 function connecter() {
   clearTimeout(essai); if (conn?.open) return; dire(`Connexion à l'écran ${code}…`, false, true);
   const app = () => { conn = pair.connect(ID_PAIR(code), { reliable: true }); Sync.brancher(conn); const c = conn; c.on('open', () => { ecrire('glacier-ecran', code); dire(`Reliée à l'écran ${code}.`, true); }); c.on('close', () => { if (c === conn) rater('Liaison coupée. Nouvel essai…'); }); };
-  if (pair && !pair.destroyed && !pair.disconnected) app(); else { pair?.destroy(); pair = new Peer(window.GLACIER_PAIR || {}); pair.on('open', app); pair.on('error', e => rater(e.type === 'peer-unavailable' ? `Écran ${code} introuvable. Appuie sur « Régie » sur l'écran.` : 'Pas de liaison. Vérifie la connexion internet.')); }
-  essai = setTimeout(() => { if (!conn?.open) { pair?.destroy(); connecter(); } }, Relais.actif() ? 60000 : 12000);
+  if (pair && pair.open && !pair.destroyed && !pair.disconnected) { const vieux = conn; app(); vieux?.close(); } else { pair?.destroy(); pair = new Peer(window.GLACIER_PAIR || {}); Relais.parAnnuaire(pair, ID_PAIR(code)); pair.on('open', app); const p = pair; pair.on('disconnected', () => setTimeout(() => { if (p === pair && !p.destroyed && p.disconnected) p.reconnect(); }, 2000)); pair.on('error', e => rater(e.type === 'peer-unavailable' ? `Écran ${code} introuvable. Appuie sur « Régie » sur l'écran.` : 'Pas de liaison. Vérifie la connexion internet.')); }
+  essai = setTimeout(() => { if (!conn?.open) { if (!pair?.open || pair.disconnected) { pair?.destroy(); pair = null; } connecter(); } }, Relais.actif() ? 60000 : 12000);
 }
 function rater(t) { dire(t, false, true); clearTimeout(essai); essai = setTimeout(connecter, Relais.actif() ? 60000 : 4000); }
 document.addEventListener('visibilitychange', () => { if (D && code && !window.opener && document.visibilityState === 'visible' && !conn?.open) connecter(); });
