@@ -98,7 +98,7 @@ function texteLecteur() {
 }
 function dessinerLecteur() {
   const v = texteLecteur(), k = courante(); $('#vide').hidden = !v; if (v) $('#vide').innerHTML = `<h2>${h(v[0])}</h2><p>${h(v[1])}</p>`;
-  $('#legende').textContent = k && !v ? `${NOM_CAM[k[0]]}, ${D.heures[+k.slice(1)]}` : ''; $('#lecteur').classList.toggle('sonde', etat.maint);
+  $('#legende').textContent = k && !v ? `${NOM_CAM[k[0]]}, ${D.heures[+k.slice(1)]}${k[0] === 'K' ? '. Gauche : salle. Droite : vigie.' : ''}` : ''; $('#lecteur').classList.toggle('sonde', etat.maint);
   if (v || !etat.maint) { sonde = null; $('#temp').hidden = true; }
 }
 $('#lecteur').onpointermove = $('#lecteur').onpointerdown = e => { if (!etat.maint || !$('#vide').hidden) return; const r = $('#cam').getBoundingClientRect(); sonde = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
