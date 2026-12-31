@@ -20,7 +20,7 @@ $('#entrer').onclick = () => { Sons.activer(true); Sons.jouer('cloche'); veille(
 
 // Vignettes des lectures déjà faites
 function vignette(k) {
-  if (vignettes[k]) return vignettes[k]; const cam = k[0], s = +k.slice(1); if (cam === 'V' && D.coupe.includes(s)) return '';
+  if (vignettes[k]) return vignettes[k]; const cam = k[0], s = +k.slice(1); if (Therm.nul(cam, s)) return '';
   Therm.camera(gris, cam, s, 5.2); const o = document.createElement('canvas'); o.width = 96; o.height = 54; o.getContext('2d').drawImage(gris, 0, 0, 96, 54); return vignettes[k] = o.toDataURL('image/jpeg', .8);
 }
 function grille() {
@@ -30,16 +30,16 @@ function grille() {
     g.onclick = e => { const b = e.target.closest('[data-k]'); if (b) choisir(b.dataset.k[0], +b.dataset.k.slice(1)); };
   }
   for (const b of $$('button', g)) {
-    const k = b.dataset.k, c = k[0], s = +k.slice(1), vu = etat.vues.includes(k), nul = vu && c === 'V' && D.coupe.includes(s);
+    const k = b.dataset.k, c = k[0], s = +k.slice(1), vu = etat.vues.includes(k), nul = vu && Therm.nul(c, s);
     b.style.backgroundImage = vu && !nul ? `url(${vignette(k)})` : ''; b.classList.toggle('nul', nul); b.classList.toggle('pan', etat.panne === c);
     b.classList.toggle('ici', !!etat.lecture && etat.lecture.k === k);
   }
 }
 let attente = null;
 function choisir(c, s) {
-  const k = cle(c, s), vu = etat.vues.includes(k), coupee = c === 'V' && D.coupe.includes(s);
+  const k = cle(c, s), vu = etat.vues.includes(k), coupee = Therm.nul(c, s);
   if (etat.panne === c) return refus('Cette caméra ne répond plus.', 'Elle reviendra peut-être.');
-  if (prive) { if (coupee) return refus('Aucune image', 'La caméra était coupée à cette heure. Ton regard privé reste disponible.'); return regardPrive(k); }
+  if (prive) { if (coupee) return refus('Aucune image', 'Aucun enregistrement à cette heure. Ton regard privé reste disponible.'); return regardPrive(k); }
   if (vu || coupee) { Sync.maj(e => { if (!vu) e.vues.push(k); e.lecture = { k, id: Date.now() }; }); Sons.jouer(coupee ? 'refus' : 'lecture'); return; }
   if (etat.cellules < 1) return refus('Batterie vide', 'Il reste vos lectures passées, vos regards privés et vos mémoires.');
   attente = k; $('#sur').hidden = false;
@@ -93,7 +93,8 @@ $('#sil').onclick = () => { panneau = 'aide'; dessinerPanneau(); };
 function texteLecteur() {
   if (etat.panne && etat.lecture?.k[0] === etat.panne && !local) return ['Signal perdu', 'Cette caméra ne répond plus.'];
   const k = courante(); if (!k) return cachette ? ['', ''] : ['Que voulez-vous voir ?', 'Choisissez une caméra et une heure dans la grille. Chaque nouvelle lecture consomme une cellule.'];
-  if (k[0] === 'V' && D.coupe.includes(+k.slice(1))) return ['Aucune image', `Caméra de la vigie coupée à ${D.heures[+k.slice(1)]}.`];
+  if (Therm.nul(k[0], +k.slice(1)) && !D.coupe.includes(+k.slice(1))) return ['Optique givrée', `La vigie n'a plus d'image après 22 h 47.`];
+  if (D.coupe.includes(+k.slice(1))) return ['Aucune image', 'Sentinelle était en veille de 22 h 06 à 22 h 25, pour économiser la batterie.'];
   return null;
 }
 function dessinerLecteur() {
@@ -116,9 +117,9 @@ const FX = {
   },
   film(t, x, H_, T_) {
     const al = t > 26; $('#v-film').classList.toggle('alarme', al);
-    if (t < 20) Therm.camera(x, 'V', 15, t % 14);
-    else Therm.rendre(x, PLAGE.V, c => { Therm.piece(c, 'V', t); Therm.acteurs(c, 'V', 18, 5); if (al) { const q = Math.min(1, (t - 26) / 7); c.globalAlpha = q * .8; for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 90) % 250, X = 480 - ((t * 260 + i * 97) % 620); Therm.trait(c, [[X, y], [X + 120, y - 16]], 9, -16); } c.globalAlpha = q * .45; Therm.rect(c, 0, 0, 480, 270, -15); c.globalAlpha = 1; } }, t);
-    H_.innerHTML = `<span>La vigie, en direct</span><span>${t < 20 ? '22 h 45' : al ? '23 h 02' : '23 h 01'}</span>`;
+    if (t < 10) Therm.camera(x, 'V', 15, t % 14);
+    else Therm.rendre(x, PLAGE.V, c => { Therm.piece(c, 'V', t); Therm.force = 1; Therm.acteurs(c, 'V', 15, 5); Therm.force = 0; c.globalAlpha = Math.min(.97, (t - 10) / 7); Therm.rect(c, 0, 0, 480, 270, -3); c.globalAlpha = 1; if (al) { const q = Math.min(1, (t - 26) / 7); c.globalAlpha = q * .8; for (let i = 0; i < 26; i++) { const y = (i * 53 + t * 90) % 250, X = 480 - ((t * 260 + i * 97) % 620); Therm.trait(c, [[X, y], [X + 120, y - 16]], 9, -16); } c.globalAlpha = q * .45; Therm.rect(c, 0, 0, 480, 270, -15); c.globalAlpha = 1; } }, t);
+    H_.innerHTML = `<span>La vigie, en direct</span><span>${t < 10 ? '22 h 45' : t < 20 ? '22 h 47' : al ? '23 h 02' : '23 h 01'}</span>`;
     une('d0', () => { Sons.jouer('cloche'); Sons.tension(.5); });
     if (al) une('d1', () => { Sons.jouer('alarme'); Sons.jouer('rafale'); Sons.tension(1); });
     const s = D.filmTextes[t < 9 ? 0 : t < 19 ? 1 : !al ? 2 : t < 34 ? 3 : 4];
@@ -135,9 +136,9 @@ const FX = {
   verite(t, x, H_, T_) {
     const n = Math.min(D.verite.length - 1, Math.floor(t / 13)), v = D.verite[n], u = t - n * 13; une('v' + n, () => Sons.jouer(n === 5 ? 'cloche' : n === 3 ? 'coeur' : 'lecture')); une('vt', () => Sons.tension(.8));
     const [a0, a1, a2] = D.scenes;
-    if (n === 0) Therm.camera(x, 'K', 6, 5.4 + u * .4); else if (n === 1) Therm.camera(x, 'C', 7, 1 + u); else if (n === 2) Therm.rendre(x, PLAGE.K, c => { Therm.piece(c, 'K', t); Therm.fig(c, { x: 312, pose: 'debout', ph: t, tend: 1, c: { ...a0, porte: 0 } }); }, t);
+    if (n === 0) Therm.camera(x, 'S', 6, 1 + u * .5); else if (n === 2) { Therm.force = 1; Therm.camera(x, 'C', 8, 1 + u); Therm.force = 0; } else if (n === 1) Therm.rendre(x, PLAGE.K, c => { Therm.piece(c, 'K', t); Therm.rect(c, 325, 128, 26, 36, 24); Therm.rect(c, 331, 134, 5, 7, 34); Therm.fig(c, { x: 312, pose: 'debout', ph: t, tend: 1, c: { ...a0, porte: 0 } }); }, t);
     else if (n === 3 || n === 4) Therm.rendre(x, PLAGE.V, c => {
-      Therm.piece(c, 'V', t); const a = n === 3 ? { ...a1, peau: 33 - Math.max(0, u - 7) * .5, affaisse: u > 8 } : { ...a2, chaud: u > 6 ? a2.chaud : null };
+      Therm.piece(c, 'V', t); const a = n === 3 ? { ...a1, peau: 33 - Math.max(0, u - 7) * .5, affaisse: u > 8 } : { ...a2, chaud: u > 6 ? 46 : null };
       const X = n === 3 ? Math.min(232, 20 + u * 38) : u < 9 ? 296 : 296 - (u - 9) * 70;
       Therm.fig(c, { x: 262, pose: 'assis', ph: n === 3 && u < 7 ? t : 0, c: a }); Therm.fig(c, { x: X, dir: n === 3 ? 1 : -1, pose: (n === 3 && X < 232) || (n === 4 && u > 9) ? 'marche' : 'debout', ph: X / 13, tend: n === 3 ? X >= 232 : u < 6, c: { ...a0, porte: n === 4 && u < 6 } });
     }, t); else Therm.camera(x, 'V', 15, u % 14);
